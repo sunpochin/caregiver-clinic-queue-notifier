@@ -4,15 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="google" value="notranslate">
-    <title>高醫看診進度通知器 - 照護者專用</title>
+    <title>實時隊列進度監控看板 - Realtime Queue Monitoring Dashboard</title>
     
     <!-- 網頁描述 (SEO 優化) -->
-    <meta name="description" content="專為照護者設計的高雄醫學大學附設中和紀念醫院 (高醫) 看診進度即時監控通知系統，免驗證碼、免個資，支援 Discord/Telegram 與瀏覽器系統通知與警報音效。">
+    <meta name="description" content="專業的實時隊列與櫃檯進度監控看板，採用 WebSocket 雙向低延遲通訊，支援即時叫號模擬、自訂提醒門檻、即時系統日誌與 Latency 延遲偵測。">
     
     <!-- 引入高品質字型與 Icon 圖標 -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
     <!-- 引入主樣式表 -->
@@ -24,11 +24,11 @@
         <header class="app-header">
             <div class="brand">
                 <div class="logo-icon">
-                    <i class="fa-solid fa-house-medical-circle-exclamation"></i>
+                    <i class="fa-solid fa-gauge-high"></i>
                 </div>
                 <div class="brand-text">
-                    <h1>高醫看診進度通知器</h1>
-                    <p>Caregiver Clinic Queue Notifier</p>
+                    <h1>實時隊列進度監控看板</h1>
+                    <p>Realtime Queue Monitoring Dashboard</p>
                 </div>
             </div>
             
@@ -37,67 +37,57 @@
                 <div class="status-indicator" id="statusIndicator">
                     <span class="status-dot disconnected"></span>
                     <span class="status-text" id="statusText">連線中斷</span>
+                    <span class="latency-badge" id="latencyBadge">-- ms</span>
                 </div>
-                <button class="btn btn-secondary" id="btnTestNotify" title="測試通知管道是否暢通">
+                <button class="btn btn-secondary" id="btnTestNotify" title="發送系統測試警報與 Webhook 通知">
                     <i class="fa-solid fa-paper-plane"></i> 測試通知
                 </button>
             </div>
         </header>
 
-        <main class="app-main">
+        <div class="dashboard-grid">
             <!-- 左側設定區域 -->
             <section class="config-section">
                 <div class="glass-card">
                     <div class="card-header">
-                        <h2><i class="fa-solid fa-circle-plus"></i> 新增看診監控</h2>
-                        <p>輸入今日看診資訊，系統將自動啟動每分鐘背景監控</p>
+                        <h2><i class="fa-solid fa-circle-plus"></i> 新增櫃檯監控</h2>
+                        <p>輸入隊列與櫃檯參數，啟動 WebSocket 即時狀態監控</p>
                     </div>
                     
                     <form id="monitorForm" class="monitor-form">
-                        <!-- 科別選擇 -->
+                        <!-- 部門/分區選擇 -->
                         <div class="form-group">
-                            <label for="deptSelect"><i class="fa-solid fa-stethoscope"></i> 看診科別</label>
+                            <label for="deptSelect"><i class="fa-solid fa-sitemap"></i> 監控部門區塊</label>
                             <select id="deptSelect" class="form-control" required>
-                                <option value="" disabled selected>載入科別中...</option>
+                                <option value="" disabled selected>載入部門清單中...</option>
                             </select>
                         </div>
                         
-                        <!-- 診次選擇 -->
+                        <!-- 選擇櫃檯/診間 (下拉選單) -->
                         <div class="form-group">
-                            <label for="noonSelect"><i class="fa-solid fa-clock"></i> 看診時段 (午別)</label>
-                            <select id="noonSelect" class="form-control" required>
-                                <option value="AM">上午診 (08:30 - 12:00)</option>
-                                <option value="PM" selected>下午診 (13:30 - 17:00)</option>
-                                <option value="Night">夜間診 (17:30 - 21:00)</option>
+                            <label for="roomSelect"><i class="fa-solid fa-door-open"></i> 選擇櫃檯 / 診間</label>
+                            <select id="roomSelect" class="form-control" required disabled>
+                                <option value="" disabled selected>請先選擇部門區塊...</option>
                             </select>
                         </div>
                         
-                        <!-- 診間名稱 (防呆選單) -->
+                        <!-- 手動輸入櫃檯/診間名稱 (預設隱藏) -->
+                        <div class="form-group" id="customRoomGroup" style="display: none;">
+                            <label for="roomInput"><i class="fa-solid fa-keyboard"></i> 手動輸入櫃檯 / 診間名稱</label>
+                            <input type="text" id="roomInput" class="form-control" placeholder="例如：心臟內科 3 診">
+                        </div>
+                        
+                        <!-- 負責人員姓名 -->
                         <div class="form-group">
-                            <label for="clinicSelect"><i class="fa-solid fa-door-open"></i> 選擇診間</label>
-                            <select id="clinicSelect" class="form-control" required disabled>
-                                <option value="" disabled selected>請先選擇科別與時段...</option>
-                            </select>
+                            <label for="doctorInput"><i class="fa-solid fa-user-tie"></i> 負責專員 / 人員 (選填)</label>
+                            <input type="text" id="doctorInput" class="form-control" placeholder="例如：林專員 (預設為工作人員)">
                         </div>
                         
-                        <!-- 手動輸入診間名稱 (預設隱藏，僅在選擇手動輸入時顯示) -->
-                        <div class="form-group" id="customClinicGroup" style="display: none;">
-                            <label for="clinicInput"><i class="fa-solid fa-keyboard"></i> 手動輸入診間名稱 / 代碼</label>
-                            <input type="text" id="clinicInput" class="form-control" placeholder="例如：神經外科">
-                            <small class="form-hint">請輸入高醫網頁上顯示的正確診間完整名稱</small>
-                        </div>
-                        
-                        <!-- 醫生姓名 (選填) -->
-                        <div class="form-group">
-                            <label for="doctorInput"><i class="fa-solid fa-user-doctor"></i> 醫生姓名 (選填)</label>
-                            <input type="text" id="doctorInput" class="form-control" placeholder="例如：何文譽 (不填則由系統比對)">
-                        </div>
-                        
-                        <!-- 掛號號碼與提示門檻 -->
+                        <!-- 目標號碼與提示門檻 -->
                         <div class="form-row">
                             <div class="form-group col">
-                                <label for="targetNumberInput"><i class="fa-solid fa-ticket"></i> 您的掛號號碼</label>
-                                <input type="number" id="targetNumberInput" class="form-control" min="1" placeholder="例如：32" required>
+                                <label for="targetNumberInput"><i class="fa-solid fa-ticket"></i> 您的目標號碼</label>
+                                <input type="number" id="targetNumberInput" class="form-control" min="1" placeholder="例如：25" required>
                             </div>
                             <div class="form-group col">
                                 <label for="thresholdInput"><i class="fa-solid fa-bell-concierge"></i> 提前幾號通知</label>
@@ -105,21 +95,20 @@
                             </div>
                         </div>
                         
-                        <!-- 模擬模式開關 -->
-                        <div class="form-group toggle-group">
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="mockModeCheckbox">
-                                <span class="slider round"></span>
-                            </label>
-                            <div class="toggle-label">
-                                <span class="toggle-title">啟用模擬測試模式 (Mock Mode)</span>
-                                <span class="toggle-desc">勾選後可用於無看診日進行警報與通知流程測試</span>
-                            </div>
+                        <!-- 模擬前進速度選擇 -->
+                        <div class="form-group">
+                            <label for="speedSelect"><i class="fa-solid fa-gauge"></i> 隊列模擬跳號速度</label>
+                            <select id="speedSelect" class="form-control">
+                                <option value="slow">慢速模擬 (每 20 秒前進)</option>
+                                <option value="normal" selected>一般模擬 (每 10 秒前進)</option>
+                                <option value="fast">快速模擬 (每 5 秒前進)</option>
+                                <option value="manual">手動模擬 (由看板按鈕控制)</option>
+                            </select>
                         </div>
                         
                         <!-- 提交按鈕 -->
                         <button type="submit" class="btn btn-primary" id="btnSubmit">
-                            <i class="fa-solid fa-play"></i> 開始監控進度
+                            <i class="fa-solid fa-play"></i> 啟動看板監控
                         </button>
                     </form>
                 </div>
@@ -128,7 +117,7 @@
             <!-- 右側監控清單區域 -->
             <section class="monitors-section">
                 <div class="section-title-row">
-                    <h2><i class="fa-solid fa-display"></i> 即時監控看板</h2>
+                    <h2><i class="fa-solid fa-network-wired"></i> 隊列實時監控看板</h2>
                     <span class="badge" id="monitorCountBadge">0 個任務</span>
                 </div>
                 
@@ -139,17 +128,37 @@
                         <div class="empty-icon">
                             <i class="fa-solid fa-hourglass-empty"></i>
                         </div>
-                        <h3>目前沒有監控中的診間</h3>
-                        <p>請於左側輸入當天的門診與您的掛號號次，並點擊「開始監控」按鈕。</p>
+                        <h3>目前無監控隊列任務</h3>
+                        <p>請於左側設定對應櫃檯、目標號碼與模擬跳號速度，並點擊「啟動看板監控」。</p>
                     </div>
                 </div>
             </section>
-        </main>
+        </div>
+
+        <!-- 底部事件日誌主控台 -->
+        <section class="logs-section">
+            <div class="glass-card">
+                <div class="logs-header">
+                    <div class="logs-title">
+                        <i class="fa-solid fa-terminal"></i>
+                        <h3>系統實時事件日誌 (System Event Console)</h3>
+                    </div>
+                    <div class="logs-actions">
+                        <button class="btn btn-small btn-secondary" id="btnClearLogs" title="清除日誌面板">
+                            <i class="fa-solid fa-trash-can"></i> 清除
+                        </button>
+                    </div>
+                </div>
+                <div class="logs-console" id="logsConsole">
+                    <div class="log-line system-line">[00:00:00] [System] 控制台初始化完成，等待連線中...</div>
+                </div>
+            </div>
+        </section>
 
         <!-- 頁尾 -->
         <footer class="app-footer">
-            <p>© 2026 高醫看診進度通知器 • 照護者家庭必備小工具</p>
-            <p class="footer-note">本工具資料源自高醫網路公開看診進度網頁，僅供看診順序之參考，實際叫號仍以診間外燈號為準。</p>
+            <p>© 2026 Realtime Queue Monitoring Dashboard • 實時隊列進度監控看板</p>
+            <p class="footer-note">本系統底層使用 WebSocket 實時雙向事件通訊，並包含心跳狀態偵測與模擬隊列驅動引擎。</p>
         </footer>
     </div>
 
