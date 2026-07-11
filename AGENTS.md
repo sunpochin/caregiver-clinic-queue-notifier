@@ -48,6 +48,20 @@ Never run destructive commands without explicit user approval.
 
 ## 4. Coding & Testing Workflow (開發與測試流程)
 
+### Review Feedback Gate (審查意見處理閘門)
+
+Before applying a code review suggestion from a bot, tool, or person, verify that it is technically correct, relevant to the task, and consistent with this constitution.
+處理任何 bot、工具或人工的 code review 建議前，必須先確認它技術上正確、與目前任務相關，且符合本憲法。
+
+* **Only fix review feedback the agent agrees with after verification.**
+  - If the agent agrees (or partly agrees), explain the reasoning in ELI5 terms, implement the smallest safe fix, test it, then commit and push.
+  - If the agent disagrees, do **not** change code merely to satisfy the review; state the reason and evidence, or ask the User / Claude Code to decide.
+  - If uncertain, gather evidence first by checking documentation, inspecting the code path, reproducing the issue, or adding a focused test.
+* **不得盲修 review。**
+  - 只有在 Agent 查證後同意（或部分同意）該 review 時才修，並用小朋友也聽得懂的方式說明理由。
+  - 若不同意，不可只為了消除 review 而改程式；必須說明理由與證據，或交由使用者／Claude Code 決定。
+  - 若不確定，先查文件、檢查程式路徑、重現問題或補最小測試，再決定是否修改。
+
 1. Claude Code reads `AGENTS.md` and implements the primary feature/fix.
 2. Antigravity can be called to draft plans, prototype UI, and perform browser-based verification.
 3. Verify changes by running existing unit tests and linters.
