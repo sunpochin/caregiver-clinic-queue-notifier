@@ -53,3 +53,10 @@ Never run destructive commands without explicit user approval.
 3. Verify changes by running existing unit tests and linters.
 4. Inspect `git diff` carefully before preparing the commit.
 5. Create a clean commit on a feature branch, and push immediately.
+
+### Code Review Graph（CRG）使用規則
+
+- 遇到大型、跨檔、依賴追蹤、影響分析或 PR review，開始大量讀檔前先使用 `get_minimal_context_tool` 或 `detect_changes_tool`；`repo_root` 必須是**目前這個 repository 的根目錄**，不可指向任何父 workspace。
+- 初次查詢先採最小資訊；呼叫 `detect_changes_tool` 時從 `detail_level="minimal"`、`include_source=false` 開始。工作樹變動或比較基準切換後，重新呼叫 `detect_changes_tool` 做增量更新。
+- 將 CRG 回傳的 `changed_files` 與 `git diff --name-only <base>...HEAD` 核對。CRG 未設定、不可用、索引失敗或結果不一致時，必須明確回報，並改用 `rg`、`git diff`、LSP 與直接讀檔；不得自行安裝 server，也不得因此阻塞工作。
+- CRG 只用於探索與排序，最終結論仍要由 typecheck、lint 與測試驗證。進度回報必須列出實際呼叫的 CRG tool 與使用的 `repo_root`，不得只聲稱已使用。
